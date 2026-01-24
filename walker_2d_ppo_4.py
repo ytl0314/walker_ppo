@@ -7,7 +7,7 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 from stable_baselines3.common.callbacks import EvalCallback
 
-# ===================== 基础配置 =====================
+# ===================== 
 SEED = 42
 ENV_NAME = "Walker2d-v4"
 
@@ -18,18 +18,11 @@ os.makedirs(LOG_DIR, exist_ok=True)
 os.makedirs(MODEL_DIR, exist_ok=True)
 
 
-# ===================== 自定义环境 =====================
+# ===================== 
 class Walker2dHumanLikeEnv(gym.Wrapper):
-    """
-    1) 起步不摔
-    2) 双脚交替
-    3) 不跳、不单腿踮脚
-    """
-
     def __init__(self, env):
         super().__init__(env)
         self.step_count = 0
-        # 新增：交替行走
         self.last_support_leg = -1  # 上一步支撑腿（0左，1右，-1无）
         self.single_leg_steps = 0   
         self.max_single_leg_steps = 4  # 单腿最多连续支撑4步
@@ -48,7 +41,7 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
 
         data = self.env.unwrapped.data
 
-        # ===================== 读取状态 =====================
+        # =====================
         torso_angle = abs(data.qpos[1])
         torso_height = data.qpos[2]
         x_vel = data.qvel[0]
@@ -58,7 +51,7 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
         right_force = np.clip(np.sum(data.sensordata[3:6]), 0, 1)
         foot_force = np.array([left_force, right_force])
 
-        # 新增：判断支撑腿（受力>0.2视为支撑）
+        # 判断支撑腿（受力>0.2视为支撑）
         support_leg = -1
         if foot_force[0] > 0.2 and foot_force[1] <= 0.2:
             support_leg = 0
@@ -67,7 +60,7 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
             support_leg = 1
             self.leg_land_count[1] += 1
 
-        # ===================== 起步阶段（前 40 步）=====================
+        # ===================== 起步阶段（前 40 步）
         if self.step_count < 40:
             reward = 2.0                        # 存活
             reward -= torso_angle * 1.0         # 站直
@@ -78,27 +71,27 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
 
             return obs, reward, done, truncated, info
 
-        # ===================== 正式步态阶段 =====================
+        # ===================== 正式步态阶段 
         reward = 0.0
 
-        # ---------- 存活（最高） ----------
+        #  存活
         reward += 5.0   
         if done:
             reward -= 500.0 
 
-        # ---------- 姿态稳定 ----------
+        # 姿态稳定
         reward -= torso_angle * 3.0  # 加重躯干倾斜惩罚，强制站直
         # 禁止跳跃（躯干高度>0.85视为跳跃，重罚）
         if torso_height > 0.85:
             reward -= (torso_height - 0.85) * 50.0  
 
-        # ---------- 速度（低速） ----------
+        # 速度（低速）
         if 0.2 <= x_vel <= 0.8:  # 降低速度上限，避免快走导致双脚蹬地
             reward += x_vel * 2.0
         elif x_vel > 0.8:
             reward -= (x_vel - 0.8) * 8.0  # 加重超速惩罚
 
-        # ---------- 4. 强制交替行走 ----------
+        #  强制交替行走
         # 惩罚双脚同时蹬地（受力>0.4就罚，阈值更低）
         if foot_force[0] > 0.4 and foot_force[1] > 0.4:
             reward -= 20.0  
@@ -129,7 +122,7 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
         force_diff = abs(foot_force[0] - foot_force[1])
         reward += force_diff * 5.0  # 去掉tanh，直接线性奖励
 
-        # ---------- 5. 动作平滑 ----------
+        #动作平滑 
         reward -= 0.1 * np.sum(action ** 2)  # 惩罚力度翻倍
 
         # 每50步重置落地计数，避免累计偏差
@@ -139,11 +132,10 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
         return obs, reward, done, truncated, info
 
 
-# ===================== 环境创建 =====================
+# =====================
 def make_env(seed, is_train=True):
    
     def _init():
-        # 训练：关闭可视化（rgb_array），测试：开启可视化（human）
         render_mode = "rgb_array" if is_train else "human"
         env = gym.make(ENV_NAME, render_mode=render_mode)
         env.reset(seed=seed)
@@ -160,7 +152,7 @@ def create_env(seed, is_train=True, normalize=True):
     return env
 
 
-# ===================== 训练 =====================
+# ===================== 
 def train():
     torch.manual_seed(SEED)
     np.random.seed(SEED)
@@ -174,15 +166,15 @@ def train():
         "MlpPolicy",
         env,
         learning_rate=1e-4,  # 降低学习率，避免策略震荡
-        n_steps=4096,        # 增加步长，关注长期步态
-        batch_size=256,      # 增大批次，训练更稳定
-        n_epochs=15,         # 增加迭代次数，拟合精细步态
+        n_steps=4096,        # 增加步长，
+        batch_size=256,      # 增大批次
+        n_epochs=15,         # 增加迭代
         gamma=0.995,         # 增大gamma，关注更长期的奖励
-        gae_lambda=0.98,     # 提升GAE，更稳定的优势估计
-        clip_range=0.15,     # 减小裁剪范围，策略更平滑
-        ent_coef=0.005,      # 降低熵系数，减少无效探索
-        vf_coef=0.7,         # 增大值函数权重，强化步态评估
-        max_grad_norm=0.3,   # 减小梯度裁剪，避免策略突变
+        gae_lambda=0.98,     # 提升GAE
+        clip_range=0.15,     # 减小裁剪范围
+        ent_coef=0.005,      # 降低熵系数
+        vf_coef=0.7,         # 增大值函数权重，
+        max_grad_norm=0.3,   # 减小梯度裁剪
         verbose=1,
         tensorboard_log=LOG_DIR,
         device="auto",
@@ -214,8 +206,7 @@ def train():
     print("训练完成")
 
 
-# ===================== 测试 =====================
-def test():
+# ===================== 测试 =================================
     
     env = DummyVecEnv([make_env(0, is_train=False)])
     env = VecNormalize.load(f"{MODEL_DIR}/vecnormalize.pkl", env)
@@ -248,5 +239,5 @@ def test():
 
 if __name__ == "__main__":
     
-   # train()
-    test() 
+    train()
+   # test() 

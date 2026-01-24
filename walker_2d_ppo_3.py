@@ -7,7 +7,7 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 from stable_baselines3.common.callbacks import EvalCallback
 
-# ===================== 基础配置 =====================
+# ==============================  基础配置 =============================
 SEED = 42
 ENV_NAME = "Walker2d-v4"
 
@@ -20,12 +20,6 @@ os.makedirs(MODEL_DIR, exist_ok=True)
 
 # ===================== 自定义环境 =====================
 class Walker2dHumanLikeEnv(gym.Wrapper):
-    """
-    1) 起步不摔
-    2) 双脚交替
-    3) 不跳、不单腿踮脚
-    """
-
     def __init__(self, env):
         super().__init__(env)
         self.step_count = 0
@@ -40,7 +34,7 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
 
         data = self.env.unwrapped.data
 
-        # ===================== 读取状态 =====================
+        # ===================== 读取状态 ============
         torso_angle = abs(data.qpos[1])
         torso_height = data.qpos[2]
         x_vel = data.qvel[0]
@@ -50,7 +44,7 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
         right_force = np.sum(data.sensordata[3:6])
         foot_force = np.array([left_force, right_force])
 
-        # ===================== 起步阶段（前 40 步）=====================
+        # ===================== 起步阶段（前 40 步）============================
         if self.step_count < 40:
             reward = 2.0                        # 存活
             reward -= torso_angle * 1.0         # 站直
@@ -61,28 +55,28 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
 
             return obs, reward, done, truncated, info
 
-        # ===================== 正式步态阶段 =====================
+        # ===================== 正式步态阶段 ==========================================
         reward = 0.0
 
-        # ---------- 存活 ----------
+       
         reward += 3.0
         if done:
             reward -= 200.0
 
-        # ---------- 姿态稳定 ----------
+       
         reward -= torso_angle * 2.0
 
-        # ---------- 禁止跳跃 ----------
+       
         if torso_height > 0.85:
             reward -= (torso_height - 0.85) * 20.0
 
-        # ---------- 速度 ----------
+       
         if 0.3 <= x_vel <= 1.2:
             reward += x_vel * 2.0
         elif x_vel > 1.2:
             reward -= (x_vel - 1.2) * 4.0
 
-        # ---------- 双脚交替奖励 ----------
+       
         force_diff = abs(foot_force[0] - foot_force[1])
         reward += np.tanh(force_diff) * 4.0
 
@@ -94,16 +88,16 @@ class Walker2dHumanLikeEnv(gym.Wrapper):
         if foot_force[0] > 1.0 or foot_force[1] > 1.0:
             reward -= 6.0
 
-        # ---------- 动作平滑 ----------
+        
         reward -= 0.05 * np.sum(action ** 2)
 
         return obs, reward, done, truncated, info
 
 
-# ===================== 环境=====================
+# ===================== 环境=================================
 def make_env(seed):
     def _init():
-        env = gym.make(ENV_NAME, render_mode="human")  # ✅ 这里必须加 human
+        env = gym.make(ENV_NAME, render_mode="human")  
         env.reset(seed=seed)
         env = Walker2dHumanLikeEnv(env)
         env = Monitor(env)
@@ -119,7 +113,7 @@ def create_env(seed, normalize=True):
     return env
 
 
-# ===================== 训练 =====================
+# ===================== 训练 =======================================
 def train():
     torch.manual_seed(SEED)
     np.random.seed(SEED)
@@ -170,7 +164,7 @@ def train():
     print("训练完成")
 
 
-# ===================== 测试 =====================
+# ===================== 测试 ================================
 def test():
     env = DummyVecEnv([make_env(0)])
     env = VecNormalize.load(f"{MODEL_DIR}/vecnormalize.pkl", env)

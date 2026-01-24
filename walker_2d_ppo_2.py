@@ -17,7 +17,7 @@ os.makedirs(LOG_DIR, exist_ok=True)
 os.makedirs(MODEL_DIR, exist_ok=True)
 
 
-# ===================== 稳定行走奖励包装器 =====================
+# ===============================稳定行走奖励=============================
 class Walker2dNoJumpWrapper(gym.Wrapper):
     def __init__(self, env):
         super().__init__(env)
@@ -27,16 +27,16 @@ class Walker2dNoJumpWrapper(gym.Wrapper):
 
         data = self.env.unwrapped.data
 
-        # ================== 防跳跃 ==================
+        # ================== 防跳跃 ===========================
         z_vel = data.qvel[1]             # torso vertical velocity
         reward -= 2.0 * np.square(z_vel)
 
-        # ================== 防奔跑 ==================
+        # ================== 防奔跑 =========================
         x_vel = data.qvel[0]
         if x_vel > 1.2:
             reward -= (x_vel - 1.2) * 5.0
 
-        # ================== 双脚同时蹬地 ==================
+        # ================== 双脚同时蹬地 =========================
         contact = data.contact
         left, right = False, False
         for c in contact:
@@ -47,13 +47,13 @@ class Walker2dNoJumpWrapper(gym.Wrapper):
         if left and right:
             reward -= 0.5
 
-        # ================== 动作平滑 ==================
+        # ====================== 动作平滑 ==========================
         reward -= 0.05 * np.sum(np.square(action))
 
         return obs, reward, terminated, truncated, info
 
 
-# ===================== 创建环境 =====================
+# ===================== 创建环境 ==========================
 def make_env(seed):
     def _init():
         env = gym.make(ENV_NAME)
@@ -64,7 +64,7 @@ def make_env(seed):
     return _init
 
 
-# ===================== 训练 =====================
+# ===================== 训练 ================================
 def train():
     torch.manual_seed(SEED)
     np.random.seed(SEED)

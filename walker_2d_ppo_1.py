@@ -64,7 +64,7 @@ def train_ppo_walker2d():
         gae_lambda=0.95,     # GAE lambda参数
         clip_range=0.2,      # PPO裁剪范围
         clip_range_vf=None,  # 值函数裁剪（None表示不裁剪）
-        ent_coef=0.0,        # 熵系数（鼓励探索）
+        ent_coef=0.0,        # 熵系数
         vf_coef=0.5,         # 值函数损失系数
         max_grad_norm=0.5,   # 梯度裁剪
         tensorboard_log=LOG_DIR,
@@ -93,7 +93,7 @@ def train_ppo_walker2d():
         save_vecnormalize=True
     )
     
-    # 开始训练
+    # =============开始训练=============================
     print("开始训练")
     model.learn(
         total_timesteps=1_000_000,  
